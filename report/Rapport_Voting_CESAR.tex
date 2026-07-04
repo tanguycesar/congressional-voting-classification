@@ -1,0 +1,786 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{multirow}
+\usepackage{subcaption}
+
+\graphicspath{{Figures/}}
+
+\geometry{margin=2cm}
+\pagestyle{fancy}
+\fancyhead[L]{Projet Classification de Variables qualitatives}
+\fancyhead[R]{GILLES - VAYSSIERES - CESAR}
+\fancyfoot[C]{\thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\setlength{\headheight}{15pt}
+\setlist[itemize]{leftmargin=*,labelsep=1em}
+
+\begin{document}
+
+% =====================================================
+% PAGE DE TITRE
+% =====================================================
+\begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    \vspace*{2cm}
+    {\Large \textsc{Master TRIED - Semestre 2}}\\[0.5cm]
+    {\large Classification de variables qualitatives}\\[2cm]
+    
+    \rule{\linewidth}{0.5mm}\\[0.5cm]
+    {\LARGE \textbf{Analyse des votes du Congrès américain (1984)}}\\[0.3cm]
+    {\large Étude par ACM, CAH et Analyse Discriminante}\\[0.5cm]
+    \rule{\linewidth}{0.5mm}\\[2cm]
+    
+    {\large Mathieu Gilles - Mahouna VAYSSIERES - Tanguy CESAR}\\[0.3cm]
+    {\large Février 2026}\\[3cm]
+    
+    \vfill
+    {\small Dataset : Congressional Voting Records - UCI Machine Learning Repository}
+\end{titlepage}
+
+% =====================================================
+% TABLE DES MATIÈRES
+% =====================================================
+\thispagestyle{empty}
+\tableofcontents
+\newpage
+\setcounter{page}{1}
+
+% =====================================================
+\section{Introduction}
+% =====================================================
+
+\subsection{Contexte de l'étude}
+
+L'objectif est de réaliser une analyse complète de données qualitatives en mobilisant différentes méthodes : Analyse des Correspondances Multiples (ACM), Classification Ascendante Hiérarchique (CAH) et Analyse Discriminante Linéaire (ADL).
+
+Le jeu de données choisi pour cette étude est le \textit{Congressional Voting Records}, disponible sur le dépôt UCI Machine Learning Repository (identifiant 105). Ce dataset contient les votes de 435 membres de la Chambre des Représentants du Congrès américain sur 16 questions législatives clés durant l'année 1984.
+
+\subsection{Problématique}
+
+L'année 1984 aux États-Unis est marquée par la présidence de Ronald Reagan et une polarisation croissante entre le Parti républicain et le Parti démocrate. Les questions soumises au vote couvrent des sujets variés : politique sociale (financement des programmes pour handicapés), politique étrangère (aide au Salvador, aux Contras nicaraguayens), défense (missile MX, tests anti-satellites) et économie (gel des honoraires médicaux, budget).
+
+La problématique centrale de cette étude est la suivante : \textbf{les comportements de vote des congressistes permettent-ils de caractériser et de prédire leur appartenance politique ?} Plus précisément, nous cherchons à :
+\begin{itemize}
+    \item identifier les votes les plus discriminants entre démocrates et républicains ;
+    \item mettre en évidence les structures latentes dans les comportements de vote via l'ACM ;
+    \item évaluer si une classification non supervisée (CAH) retrouve naturellement la partition politique ;
+    \item construire un modèle prédictif (ADL) de l'appartenance politique.
+\end{itemize}
+
+\subsection{Plan du rapport}
+
+Le rapport s'organise comme suit : après une présentation détaillée du jeu de données (Section~\ref{sec:donnees}), nous procédons à une analyse exploratoire incluant la gestion des valeurs manquantes et l'étude bivariée des relations entre votes et parti (Section~\ref{sec:exploratoire}). L'Analyse des Correspondances Multiples est ensuite réalisée (Section~\ref{sec:acm}), suivie de la Classification Ascendante Hiérarchique sur les composantes factorielles (Section~\ref{sec:cah}). L'Analyse Discriminante Linéaire est présentée en Section~\ref{sec:adl}. Enfin, une discussion des résultats et une conclusion synthétisent les apports de l'étude (Section~\ref{sec:conclusion}).
+
+% =====================================================
+\section{Présentation du jeu de données}
+\label{sec:donnees}
+% =====================================================
+
+\subsection{Source et contexte historique}
+
+Le dataset \textit{Congressional Voting Records} provient du UCI Machine Learning Repository et a été compilé par Jeff Schlimmer à partir des votes enregistrés au \textit{Congressional Quarterly Almanac} de 1984. Il s'agit d'un jeu de données classique en apprentissage automatique, souvent utilisé pour illustrer les méthodes de classification.
+
+Le contexte politique de 1984 est important pour interpréter les résultats. Sous la présidence Reagan, le Parti républicain défend des positions conservatrices : réduction des dépenses sociales, augmentation du budget de la défense, soutien aux mouvements anticommunistes en Amérique centrale. Le Parti démocrate, alors majoritaire à la Chambre des Représentants, s'oppose à plusieurs de ces orientations.
+
+\subsection{Structure des données}
+
+Le jeu de données comprend :
+\begin{itemize}
+    \item \textbf{435 individus} : membres de la Chambre des Représentants (99\textsuperscript{e} Congrès) ;
+    \item \textbf{16 variables explicatives} : votes sur des questions législatives ;
+    \item \textbf{1 variable cible} : appartenance politique (\texttt{Class}).
+\end{itemize}
+
+Les 16 variables de vote correspondent aux questions suivantes :
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cl}
+\toprule
+\textbf{Variable} & \textbf{Question de vote} \\
+\midrule
+\texttt{handicapped-infants} & Financement pour les enfants handicapés \\
+\texttt{water-project-cost-sharing} & Partage des coûts des projets d'irrigation \\
+\texttt{adoption-of-the-budget-resolution} & Adoption de la résolution budgétaire \\
+\texttt{physician-fee-freeze} & Gel des honoraires des médecins \\
+\texttt{el-salvador-aid} & Aide militaire au Salvador \\
+\texttt{religious-groups-in-schools} & Groupes religieux dans les écoles \\
+\texttt{anti-satellite-test-ban} & Interdiction des tests anti-satellites \\
+\texttt{aid-to-nicaraguan-contras} & Aide aux Contras nicaraguayens \\
+\texttt{mx-missile} & Financement du missile MX \\
+\texttt{immigration} & Réforme de l'immigration \\
+\texttt{synfuels-corporation-cutback} & Réduction carburants synthétiques \\
+\texttt{education-spending} & Dépenses d'éducation \\
+\texttt{superfund-right-to-sue} & Droit de poursuivre (Superfund) \\
+\texttt{crime} & Lois anti-criminalité \\
+\texttt{duty-free-exports} & Exportations hors taxes \\
+\texttt{export-administration-act-south-africa} & Exportations — Afrique du Sud \\
+\bottomrule
+\end{tabular}
+\caption{Description des 16 variables de vote}
+\label{tab:variables}
+\end{table}
+
+Chaque vote est codé selon trois modalités :
+\begin{itemize}
+    \item \texttt{y} (yes) : vote favorable ;
+    \item \texttt{n} (no) : vote défavorable ;
+    \item Valeur manquante : abstention, absence ou conflit d'intérêt.
+\end{itemize}
+
+\subsection{Distribution de la variable cible}
+
+La variable cible \texttt{Class} indique l'appartenance politique :
+\begin{itemize}
+    \item \textbf{Démocrates} : 267 congressistes (61,4\%) ;
+    \item \textbf{Républicains} : 168 congressistes (38,6\%).
+\end{itemize}
+
+Cette distribution déséquilibrée reflète la composition réelle de la Chambre des Représentants en 1984, où les démocrates détenaient la majorité. Ce déséquilibre modéré ne pose pas de problème majeur pour les analyses envisagées, mais devra être pris en compte lors de l'interprétation des résultats.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig1_distribution_partis.pdf}
+    \caption{Distribution des partis politiques dans le dataset.}
+    \label{fig:distribution_partis}
+\end{figure}
+
+% =====================================================
+\section{Analyse exploratoire des données}
+\label{sec:exploratoire}
+% =====================================================
+
+\subsection{Gestion des valeurs manquantes}
+
+\subsubsection{Identification et quantification}
+
+L'analyse du jeu de données révèle la présence de valeurs manquantes dans plusieurs variables. Ces valeurs correspondent aux situations où le congressiste n'a pas voté : absence lors du scrutin, abstention volontaire ou conflit d'intérêt.
+
+Le nombre total de valeurs manquantes s'élève à \textbf{392}, soit \textbf{5,63\%} du volume total de données ($435 \times 16 = 6\,960$ valeurs). La distribution des valeurs manquantes par variable est hétérogène. Par exemple, la variable \texttt{export-administration-act-south-africa} présente le taux le plus élevé avec 23,91\% de valeurs manquantes (104 congressistes n'ayant pas voté). Cependant plusieurs variables présentent des taux intermédiaires (entre 2\% et 6\%). Et certaines variables ont très peu de valeurs manquantes (moins de 1\%).
+
+\subsubsection{Stratégie de traitement}
+
+La gestion des valeurs manquantes dans un contexte de votes politiques nécessite une réflexion approfondie. Plusieurs stratégies sont envisageables :
+
+\begin{enumerate}
+    \item \textbf{Suppression des observations} : cette approche réduirait significativement l'échantillon et pourrait introduire un biais si les absences ne sont pas aléatoires ;
+    \item \textbf{Imputation par la modalité majoritaire} : cette méthode altérerait l'information et supposerait que les abstentionnistes auraient voté comme la majorité ;
+    \item \textbf{Imputation par la modalité majoritaire conditionnelle au parti} : imputer selon le vote majoritaire des congressistes du même parti ;
+    \item \textbf{Traitement comme modalité distincte} : les valeurs manquantes sont considérées comme une troisième modalité à part entière.
+\end{enumerate}
+
+\paragraph{Choix arbitraire retenu.} La quatrième stratégie a été retenue pour cette étude. \textbf{Il est important de souligner que ce choix est arbitraire} et repose sur l'hypothèse que le comportement de non-participation au vote (quelle qu'en soit la raison) constitue une information pertinente en soi. Ainsi, les valeurs manquantes sont recodées en une modalité \texttt{abstention}.
+
+Cette décision est motivée par plusieurs considérations :
+\begin{itemize}
+    \item \textbf{Conservation de l'échantillon} : l'intégralité des $n = 435$ individus est préservée ;
+    \item \textbf{Hypothèse interprétative} : le comportement d'abstention ou d'absence lors d'un vote peut être politiquement significatif, un congressiste peut choisir de ne pas voter pour éviter de se positionner sur une question controversée au sein de son propre parti ;
+    \item \textbf{Enrichissement de l'analyse} : trois modalités au lieu de deux permettent d'identifier des profils de congressistes « prudents » ou « absents » sur certains sujets.
+\end{itemize}
+
+\paragraph{Limites et réserves.} Ce choix présente des limitations importantes qu'il convient de garder à l'esprit :
+\begin{itemize}
+    \item \textbf{Hétérogénéité des comportements regroupés} : la modalité « abstention » agrège des situations potentiellement très différentes :
+    \begin{itemize}
+        \item absence physique (maladie, déplacement, obligations dans la circonscription) ;
+        \item abstention volontaire stratégique (éviter un vote embarrassant) ;
+        \item conflit d'intérêt déclaré ;
+        \item absence pour raisons administratives.
+    \end{itemize}
+    \item \textbf{Absence d'information contextuelle} : nous ne disposons pas des raisons réelles de chaque non-vote ;
+    \item \textbf{Impact potentiel sur l'analyse} : ce regroupement pourrait masquer des différences de comportement importantes ou créer des associations artificielles.
+\end{itemize}
+
+Une validation de la pertinence de ce choix sera proposée en Section~\ref{sec:discussion_abstention}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig2_valeurs_manquantes.pdf}
+    \caption{Pourcentage de valeurs manquantes par variable.}
+    \label{fig:valeurs_manquantes}
+\end{figure}
+La variable \texttt{export-administration-act-south-africa} présente le taux le plus élevé (23,9\%), tandis que \texttt{immigration} a le taux le plus faible (1,6\%).
+La grande majorité des autres questions affiche un taux très modéré, inférieur à 7,5 \%. On remarque d'ailleurs que seules deux variables dépassent le seuil des 10 \% mis en évidence, incluant water-project-cost-sharing (11,0 \%), ce qui traduit des sujets qui pourraient être liés des enjeux locaux ou provoquant des divisions internes.
+
+\subsection{Analyse descriptive univariée}
+
+Avant d'étudier les relations entre variables, il est essentiel de caractériser la distribution de chaque variable de vote prise individuellement.
+
+\subsubsection{Distribution des modalités}
+
+Pour chaque variable, nous calculons la répartition entre les trois modalités (après recodage des valeurs manquantes en « abstention ») :
+
+\begin{itemize}
+    \item \textbf{Modalité « Oui » (y)} : vote favorable à la proposition ;
+    \item \textbf{Modalité « Non » (n)} : vote défavorable à la proposition ;
+    \item \textbf{Modalité « Abstention »} : absence de vote (tel que défini arbitrairement précédemment).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{distribution_variables_vote.png}
+    \caption{Distribution des modalités de vote par variable.}
+    \label{fig:distribution_variables_vote}
+\end{figure}
+
+L'analyse des distributions univariées révèle trois dynamiques distinctes dans les comportements de vote. 
+Tout d'abord, on observe une forte polarisation sur certains sujets affichant un équilibre quasi parfait entre les votes « y » et « n » (ex. : \texttt{mx-missile} avec 207/206, ou \texttt{immigration} avec 216/212). À l'inverse, d'autres propositions dégagent de nettes majorités, comme le large rejet de \texttt{synfuels-corporation-cutback} (264 « n » contre 150 « y ») ou l'adhésion massive à \texttt{export-administration-act-south-africa} (269 « y » contre 62 « n »). 
+Enfin, l'abstention présente une variabilité très marquée : marginale sur des questions comme \texttt{immigration} (7 valeurs manquantes), elle devient une modalité majeure pour \texttt{export-administration-act-south-africa} (104 non-votants) ou \texttt{water-project-cost-sharing} (48 abstentions).
+
+\subsubsection{Indicateurs de polarisation}
+
+Pour quantifier le degré de « clivage » de chaque vote, nous définissons un \textbf{indice de polarisation} comme l'écart à l'équilibre parfait (50/50) parmi les votes exprimés :
+
+\begin{equation}
+\text{Polarisation} = \left| \frac{n_{\text{oui}}}{n_{\text{oui}} + n_{\text{non}}} - 0{,}5 \right| \times 100
+\end{equation}
+
+où $n_{\text{oui}}$ et $n_{\text{non}}$ désignent respectivement les effectifs de « Oui » et « Non » (hors abstentions).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Variable} & \textbf{Oui} & \textbf{Non} & \textbf{Abstention} & \textbf{Indice (\%)} & \textbf{Niveau} \\
+\midrule
+\texttt{export-administration-act-south-africa} & 269 & 62  & 104 & 31,3 & Forte \\
+\texttt{religious-groups-in-schools}            & 272 & 152 & 11  & 14,2 & Faible \\
+\texttt{synfuels-corporation-cutback}           & 150 & 264 & 21  & 13,8 & Faible \\
+\texttt{adoption-of-the-budget-resolution}      & 253 & 171 & 11  & 9,7  & Faible \\
+\texttt{crime}                                  & 248 & 170 & 17  & 9,3  & Faible \\
+\texttt{physician-fee-freeze}                   & 177 & 247 & 11  & 8,3  & Faible \\
+\texttt{education-spending}                     & 171 & 233 & 31  & 7,7  & Faible \\
+\texttt{aid-to-nicaraguan-contras}              & 242 & 178 & 15  & 7,6  & Faible \\
+\texttt{duty-free-exports}                      & 174 & 233 & 28  & 7,2  & Faible \\
+\texttt{anti-satellite-test-ban}                & 239 & 182 & 14  & 6,8  & Faible \\
+\texttt{handicapped-infants}                    & 187 & 236 & 12  & 5,8  & Faible \\
+\texttt{superfund-right-to-sue}                 & 209 & 201 & 25  & 1,0  & Faible \\
+\texttt{immigration}                            & 216 & 212 & 7   & 0,5  & Faible \\
+\texttt{el-salvador-aid}                        & 212 & 208 & 15  & 0,5  & Faible \\
+\texttt{water-project-cost-sharing}             & 195 & 192 & 48  & 0,4  & Faible \\
+\texttt{mx-missile}                             & 207 & 206 & 22  & 0,1  & Faible \\
+\bottomrule
+\end{tabular}
+\caption{Analyse de la polarisation des votes (écart à l'équilibre 50/50 parmi les votes exprimés)}
+\label{tab:polarisation}
+\end{table}
+
+L'analyse de l'indice de polarisation révèle une structure globale étonnamment équilibrée à l'échelle de la Chambre. En effet, 15 des 16 variables étudiées affichent un indice de polarisation qualifié de « Faible » (inférieur à 15 \%). Certaines questions divisent même les votants en deux moitiés presque parfaites, à l'image de \texttt{mx-missile} (indice de 0,1 \%), \texttt{water-project-cost-sharing} (0,4 \%) ou \texttt{immigration} (0,5 \%). Ce constat de faible polarisation globale est fondamental : il démontre que les désaccords ne se traduisent pas par des majorités écrasantes, mais par des clivages profonds qui coupent la Chambre en deux. 
+
+Une seule exception notable se détache : \texttt{export-administration-act-south-africa}, qui présente une polarisation « Forte » (31,3 \%). Cette variable génère un large consensus parmi les votants exprimés (269 « oui » contre 62 « non »), mais elle est paradoxalement celle qui suscite le plus grand nombre d'abstentions (104). Ce profil atypique confirme qu'elle risque de se comporter très différemment des autres lors des analyses multivariées.
+\subsection{Analyse bivariée : votes et appartenance politique}
+
+Avant de procéder aux analyses multivariées, il est essentiel d'examiner individuellement la relation entre chaque variable de vote et l'appartenance politique. Cette étape permet d'identifier les votes les plus discriminants et de formuler des hypothèses sur les structures attendues dans l'ACM.
+
+\subsubsection{Cadre statistique des tests d'indépendance}
+
+Pour évaluer l'association entre chaque vote (variable qualitative à 3 modalités) et le parti politique (variable qualitative à 2 modalités), nous utilisons le test du $\chi^2$ de Pearson. Ce test évalue l'hypothèse nulle $H_0$ d'indépendance entre les deux variables.
+
+\paragraph{Conditions d'application du test du $\chi^2$.} Le test requiert que les effectifs théoriques sous $H_0$ soient suffisamment grands. Cette condition est vérifiée pour l'ensemble des 16 tableaux de contingence analysés, compte tenu de la taille de l'échantillon ($n = 435$).
+
+\paragraph{Correction de Bonferroni.} Nous réalisons 16 tests simultanés, ce qui augmente le risque d'erreur de type I (faux positifs). Pour contrôler ce risque au niveau global $\alpha = 0{,}05$, nous appliquons une correction de Bonferroni :
+
+\begin{equation}
+\alpha_{\text{corrigé}} = \frac{0{,}05}{16} = 0{,}003125
+\end{equation}
+
+Avec cette correction conservatrice, \textbf{14 des 16 tests se révèlent significatifs} (leurs $p$-valeurs étant largement inférieures à $\alpha_{\text{corrigé}}$), confirmant que la grande majorité des associations observées ne sont pas dues au hasard. En revanche, deux variables ne franchissent pas ce seuil.
+
+\subsubsection{Test du Chi-deux d'indépendance}
+
+L'analyse détaillée des $p$-valeurs montre que l'hypothèse nulle d'indépendance est rejetée pour 14 questions, confirmant que ces votes sont fortement corrélés à l'appartenance politique. Ce résultat n'est pas surprenant dans un contexte de forte polarisation partisane.
+
+Cependant, les tests démontrent formellement que les variables \texttt{immigration} ($p = 0{,}217$) et \texttt{water-project-cost-sharing} ($p = 0{,}896$) ne présentent \textbf{aucune association significative} avec le parti politique. L'hypothèse nulle est donc acceptée pour ces deux questions : le comportement de vote sur l'immigration et les projets d'irrigation est statistiquement indépendant de l'affiliation démocrate ou républicaine. Ce constat est fondamental pour notre étude, car il indique l'existence d'enjeux transcendant le clivage partisan traditionnel, qui ne permettront pas de discriminer politiquement les congressistes.
+
+\subsubsection{Coefficient V de Cramér}
+
+Pour les variables présentant une association significative, le test du $\chi^2$ indique l'existence d'un lien mais ne quantifie pas sa force. Le coefficient $V$ de Cramér permet de mesurer l'intensité de cette association entre deux variables qualitatives :
+
+\begin{equation}
+V = \sqrt{\frac{\chi^2}{n \cdot \min(r-1, c-1)}}
+\end{equation}
+
+où $n$ est l'effectif total, $r$ le nombre de lignes et $c$ le nombre de colonnes du tableau de contingence. Ce coefficient varie entre 0 (indépendance parfaite) et 1 (association parfaite).
+
+\paragraph{Interprétation des seuils.} Selon les conventions de Cohen adaptées aux variables qualitatives :
+\begin{itemize}
+    \item $V < 0{,}10$ : association négligeable ;
+    \item $0{,}10 \leq V < 0{,}30$ : association faible ;
+    \item $0{,}30 \leq V < 0{,}50$ : association modérée ;
+    \item $V \geq 0{,}50$ : association forte.
+\end{itemize}
+
+Les résultats, classés par ordre décroissant de $V$, révèlent une hiérarchie claire dans le pouvoir discriminant des variables :
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Variable} & \textbf{$\chi^2$} & \textbf{$p$-valeur} & \textbf{V de Cramér} & \textbf{Significatif} \\
+\midrule
+\texttt{physician-fee-freeze}                   & 363,04 & $1{,}47 \times 10^{-79}$ & 0,914 & Oui \\
+\texttt{adoption-of-the-budget-resolution}      & 237,94 & $2{,}15 \times 10^{-52}$ & 0,740 & Oui \\
+\texttt{el-salvador-aid}                        & 220,60 & $1{,}25 \times 10^{-48}$ & 0,712 & Oui \\
+\texttt{education-spending}                     & 206,14 & $1{,}73 \times 10^{-45}$ & 0,688 & Oui \\
+\texttt{aid-to-nicaraguan-contras}              & 189,58 & $6{,}81 \times 10^{-42}$ & 0,660 & Oui \\
+\texttt{mx-missile}                             & 171,89 & $4{,}73 \times 10^{-38}$ & 0,629 & Oui \\
+\texttt{crime}                                  & 163,31 & $3{,}44 \times 10^{-36}$ & 0,613 & Oui \\
+\texttt{superfund-right-to-sue}                 & 126,65 & $3{,}15 \times 10^{-28}$ & 0,540 & Oui \\
+\texttt{duty-free-exports}                      & 117,81 & $2{,}62 \times 10^{-26}$ & 0,520 & Oui \\
+\texttt{anti-satellite-test-ban}                & 114,65 & $1{,}27 \times 10^{-25}$ & 0,513 & Oui \\
+\texttt{religious-groups-in-schools}            & 80,17  & $3{,}91 \times 10^{-18}$ & 0,429 & Oui \\
+\texttt{handicapped-infants}                    & 72,10  & $2{,}21 \times 10^{-16}$ & 0,407 & Oui \\
+\texttt{export-administration-act-south-africa} & 60,55  & $7{,}10 \times 10^{-14}$ & 0,373 & Oui \\
+\texttt{synfuels-corporation-cutback}           & 59,27  & $1{,}35 \times 10^{-13}$ & 0,369 & Oui \\
+\texttt{immigration}                            & 3,06   & 0,217                    & 0,084 & Non \\
+\texttt{water-project-cost-sharing}             & 0,22   & 0,896                    & 0,022 & Non \\
+\bottomrule
+\end{tabular}
+\caption{Tests du $\chi^2$ et coefficients V de Cramér entre chaque vote et l'appartenance politique}
+\label{tab:cramer}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig3_cramer_v.pdf}
+    \caption{Coefficients V de Cramér classés par ordre croissant. Les barres vertes indiquent une association forte ($V > 0{,}5$), orange une association modérée ($0{,}3 < V < 0{,}5$), rouge une association faible ($V < 0{,}3$).}
+    \label{fig:cramer_v}
+\end{figure}
+
+\subsubsection{Interprétation des résultats}
+
+L'analyse des coefficients $V$ de Cramér permet de dégager plusieurs observations fondamentales :
+
+\paragraph{Variables les plus discriminantes.} La variable \texttt{physician-fee-freeze} (gel des honoraires médicaux) présente un coefficient $V = 0{,}914$, traduisant une association quasi parfaite avec l'appartenance politique. Cette question cristallise l'opposition entre républicains (favorables au gel pour maîtriser les dépenses) et démocrates (opposés pour protéger l'accès aux soins). Elle est suivie de près par l'adoption du budget (\texttt{adoption-of-the-budget-resolution}, $V = 0{,}740$), confirmant que les enjeux économiques structurent massivement le clivage partisan.
+
+\paragraph{Cluster des variables de politique étrangère et de défense.} Les questions relatives à l'international et à l'armée présentent toutes des associations fortes ($V > 0{,}50$) : aide au Salvador ($V = 0{,}712$), aide aux Contras ($V = 0{,}660$), missile MX ($V = 0{,}629$) et tests anti-satellites ($V = 0{,}513$). Ces résultats reflètent le contexte de la Guerre froide des années Reagan, opposant une politique républicaine de fermeté anticommuniste à de fortes réticences démocrates.
+
+\paragraph{Variables non discriminantes ou d'association modérée.} La découverte majeure de cette analyse réside dans la \textbf{non-significativité} des questions d'irrigation (\texttt{water-project-cost-sharing}, $V = 0{,}022$) et d'immigration (\texttt{immigration}, $V = 0{,}084$). Les projets liés à l'eau relèvent d'enjeux purement géographiques et de défense des intérêts locaux, tandis que la réforme de l'immigration divise profondément chaque camp en interne, annulant tout effet partisan. Par ailleurs, \texttt{export-administration-act-south-africa} ne présente plus qu'une association modérée ($V = 0{,}373$), ce qui s'explique par un fort taux d'abstention (23,9\%) et un consensus moral transpartisan parmi les votants exprimés face à l'apartheid.
+
+Ces résultats bivariés suggèrent que l'ACM devrait faire émerger un premier axe fortement structuré par l'opposition partisane (porté par la santé, le budget et la défense), tandis que les variables indépendantes du parti ou marquées par l'abstention contribueront probablement à structurer les axes secondaires.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig4_top4_votes.pdf}
+    \caption{Distribution des votes par parti pour les 4 variables les plus discriminantes. On observe une opposition nette : les démocrates votent majoritairement \texttt{n} sur \texttt{physician-fee-freeze} tandis que les républicains votent \texttt{y}.}
+    \label{fig:top4_votes}
+\end{figure}
+
+% =====================================================
+\section{Analyse des Correspondances Multiples}
+\label{sec:acm}
+% =====================================================
+
+\subsection{Principe et justification de la méthode}
+
+L'Analyse des Correspondances Multiples (ACM) est une méthode d'analyse factorielle adaptée aux tableaux de données qualitatives. Elle généralise l'Analyse Factorielle des Correspondances (AFC) au cas de plus de deux variables.
+
+L'ACM présente plusieurs avantages pour notre étude :
+\begin{itemize}
+    \item elle permet de traiter simultanément les 16 variables de vote ;
+    \item elle fournit une représentation graphique des associations entre modalités ;
+    \item elle produit des coordonnées factorielles utilisables pour des analyses ultérieures (CAH, ADL).
+\end{itemize}
+
+\subsection{Mise en œuvre}
+
+L'ACM a été réalisée sur le tableau disjonctif complet constitué des 16 variables de vote, chacune comportant trois modalités (\texttt{y}, \texttt{n}, \texttt{abstention}). La méthode a été implémentée à l'aide de la bibliothèque \texttt{prince} en Python, qui utilise une décomposition en valeurs singulières du tableau de Burt normalisé.
+
+\subsection{Analyse des valeurs propres et de l'inertie}
+
+Les valeurs propres issues de l'ACM et l'inertie expliquée par chaque dimension sont présentées ci-dessous :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cccc}
+\toprule
+\textbf{Dimension} & \textbf{Valeur propre} & \textbf{Inertie (\%)} & \textbf{Inertie cumulée (\%)} \\
+\midrule
+1 & 0,4722 & 47,07 & 47,07 \\
+2 & 0,2694 & 26,86 & 73,93 \\
+3 & 0,0962 & 9,59 & 83,52 \\
+4 & 0,0898 & 8,96 & 92,48 \\
+5 & 0,0754 & 7,52 & 100,00 \\
+\bottomrule
+\end{tabular}
+\caption{Valeurs propres et inertie des cinq premières dimensions de l'ACM}
+\label{tab:inertie}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{fig5_eboulis_inertie.pdf}
+    \caption{Eboulis des valeurs propres - Inertie cumulée}
+    \label{fig:eboulis_inertie}
+\end{figure}
+
+\subsubsection{Interprétation}
+
+L'analyse de l'éboulis des valeurs propres met en évidence une concentration exceptionnelle de l'information sur le premier plan factoriel. La première dimension capture à elle seule \textbf{47,07\%} de l'inertie totale, un score particulièrement élevé et remarquable pour une Analyse des Correspondances Multiples. Ce résultat traduit l'existence d'une structure sous-jacente dominante au sein des données, que nous interprétons logiquement comme l'opposition partisane fondamentale entre démocrates et républicains. 
+
+La deuxième dimension apporte une contribution également très significative en expliquant \textbf{26,86\%} de l'inertie supplémentaire. Cet axe secondaire vient capturer les dynamiques qui échappent au clivage principal, telles que les comportements d'abstention spécifiques ou l'expression de nuances (modérées ou radicales) face à des questions transcendant les consignes de parti. 
+
+L'observation de l'éboulis révèle un « coude » très net immédiatement après cette deuxième composante. En effet, à partir de la troisième dimension, la part d'inertie expliquée chute drastiquement (7,04\%). Les deux premiers axes résument ainsi à eux seuls près de \textbf{74\%} de la variance totale (73,93\%), et l'ajout d'une troisième dimension permet tout juste de franchir le seuil symbolique des 80\% d'inertie expliquée cumulée. Cette décroissance rapide et cette forte concentration de l'information valident pleinement notre choix méthodologique : il est amplement justifié de restreindre l'essentiel de notre interprétation au premier plan factoriel, celui-ci suffisant à capturer l'essence de la structure des données.
+
+\subsection{Projection des individus}
+
+La projection des 435 congressistes sur le premier plan factoriel (dimensions 1 et 2) révèle une séparation nette selon l'appartenance politique.
+
+Les démocrates se positionnent majoritairement dans la partie négative de l'axe 1, tandis que les républicains occupent la partie positive. Cette observation confirme que la première dimension oppose bien les deux partis.
+
+On observe toutefois un certain chevauchement au voisinage de l'origine, correspondant à des congressistes aux positions plus modérées ou présentant des comportements de vote atypiques pour leur parti.
+
+La deuxième dimension introduit une dispersion verticale au sein de chaque groupe partisan. Cette variabilité pourrait refléter :
+\begin{itemize}
+    \item des différences régionales (congressistes du Sud vs. du Nord) ;
+    \item des variations dans les taux d'abstention ;
+    \item des positions plus ou moins marquées sur certaines questions.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig6_acm_individus.pdf}
+    \caption{Projection des 435 congressistes sur le premier plan factoriel de l'ACM. Les démocrates (bleu) se positionnent à gauche de l'axe 1, les républicains (rouge) à droite.}
+    \label{fig:acm_individus}
+\end{figure}
+
+\subsection{Projection des modalités}
+
+L'analyse de la projection des modalités sur le premier plan factoriel permet d'identifier les associations entre votes et positions politiques.
+
+\paragraph{Structuration de l'axe 1.} Les modalités « oui » (\texttt{y}) des votes sur les questions de défense et de politique étrangère (aide aux Contras, missile MX, aide au Salvador) se positionnent du côté des républicains (partie positive). À l'opposé, les modalités « oui » sur les questions sociales (dépenses d'éducation, superfund) se positionnent du côté démocrate.
+
+\paragraph{Position des abstentions.} Les modalités \texttt{abstention} se regroupent généralement au voisinage de l'origine ou sur la deuxième dimension. Ce positionnement indique que les abstentions ne sont pas spécifiquement associées à un parti mais représentent plutôt un comportement transversal.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig7_acm_modalites.pdf}
+    \caption{Projection des modalités sur le plan factoriel. Les modalités \texttt{y} (vert) et \texttt{n} (rouge) s'opposent sur l'axe 1 tandis que les abstentions (gris) se positionnent vers le haut, structurant la dimension 2.}
+    \label{fig:acm_modalites}
+\end{figure}
+
+\subsection{Contributions des modalités aux axes}
+
+L'analyse des contributions permet d'identifier les modalités qui structurent le plus chaque dimension.
+
+\paragraph{Dimension 1.} Les principales contributions proviennent de :
+\begin{itemize}
+    \item \texttt{physician-fee-freeze\_y} et \texttt{physician-fee-freeze\_n} : ces modalités contribuent fortement à l'axe 1, confirmant le caractère très discriminant de cette variable ;
+    \item les modalités des variables de politique étrangère.
+\end{itemize}
+
+\paragraph{Dimension 2.} Cette dimension est davantage structurée par les modalités d'abstention et par certaines variables moins polarisantes (immigration, projets d'irrigation).
+
+% =====================================================
+\section{Classification Ascendante Hiérarchique}
+\label{sec:cah}
+% =====================================================
+
+\subsection{Objectif et méthodologie}
+
+La Classification Ascendante Hiérarchique (CAH) vise à regrouper les individus en classes homogènes, de manière non supervisée. L'objectif est d'évaluer si la structure des données, sans connaissance de l'appartenance politique, permet de retrouver naturellement la partition démocrates/républicains.
+
+La CAH est réalisée \textbf{sur les coordonnées factorielles issues de l'ACM} et non sur les données brutes. Cette approche présente plusieurs avantages :
+\begin{itemize}
+    \item réduction du bruit en se concentrant sur les dimensions principales ;
+    \item possibilité d'utiliser une distance euclidienne sur les coordonnées ;
+    \item meilleure stabilité des résultats.
+\end{itemize}
+
+Les trois premières dimensions de l'ACM ont été retenues, cumulant 80,97\% de l'inertie totale. La méthode d'agrégation choisie est la \textbf{méthode de Ward}, qui minimise l'inertie intra-classe à chaque fusion et tend à produire des classes de tailles équilibrées.
+
+\subsection{Analyse du dendrogramme}
+
+Le dendrogramme obtenu présente une structure claire avec une coupure naturelle suggérant deux clusters principaux. La hauteur de fusion des deux derniers groupes est nettement supérieure aux fusions précédentes, ce qui justifie le choix de $k = 2$ clusters.
+
+Cette structure hiérarchique en deux groupes est cohérente avec la configuration bipartite du système politique américain et avec les résultats de l'ACM.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{fig8_dendrogramme.pdf}
+    \caption{Dendrogramme de la CAH (méthode de Ward). La ligne rouge indique la coupe à 2 clusters. La hauteur de fusion élevée entre les deux derniers groupes justifie ce choix.}
+    \label{fig:dendrogramme}
+\end{figure}
+
+\subsection{Évaluation de la qualité de la partition}
+
+\subsubsection{Comparaison avec la partition réelle}
+
+Le tableau de contingence croisant les clusters CAH avec l'appartenance politique réelle est le suivant :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+& \textbf{Démocrate} & \textbf{Républicain} \\
+\midrule
+\textbf{Cluster 1} & 224 & 17 \\
+\textbf{Cluster 2} & 43 & 151 \\
+\bottomrule
+\end{tabular}
+\caption{Tableau de contingence : clusters CAH vs. partis politiques}
+\label{tab:contingence_cah}
+\end{table}
+
+\subsubsection{Calcul de la pureté}
+
+La pureté d'une partition mesure la proportion d'individus correctement classés si l'on attribue à chaque cluster l'étiquette de sa classe majoritaire :
+
+\begin{equation}
+\text{Pureté} = \frac{1}{n} \sum_{k=1}^{K} \max_j |C_k \cap L_j|
+\end{equation}
+
+où $C_k$ est le cluster $k$ et $L_j$ la classe réelle $j$.
+
+Pour notre partition :
+\begin{equation}
+\text{Pureté} = \frac{224 + 151}{435} = \frac{375}{435} \approx 0{,}8621 = \mathbf{86{,}21\%}
+\end{equation}
+
+\subsubsection{Interprétation}
+
+Une pureté de 86,21\% indique que la CAH, sans aucune information sur l'appartenance politique, parvient à retrouver une partition très proche de la réalité. Ce résultat confirme que les comportements de vote structurent fortement l'espace des congressistes selon leur affiliation partisane.
+
+Les 60 erreurs de classification (17 républicains dans le cluster « démocrate » et 43 démocrates dans le cluster « républicain ») correspondent vraisemblablement à des congressistes aux positions modérées ou atypiques pour leur parti. Ces individus, situés dans la zone de chevauchement sur la projection ACM, illustrent les limites d'une vision strictement bipartite du positionnement politique.
+
+\subsection{Visualisation des clusters}
+
+La superposition des clusters CAH sur la projection ACM montre une bonne correspondance spatiale avec les groupes politiques. Les erreurs de classification se concentrent dans la zone centrale du plan factoriel, où les profils de vote sont moins tranchés.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig9_cah_vs_partis.pdf}
+    \caption{Comparaison des clusters CAH (gauche) avec les vrais partis politiques (droite). On observe une correspondance élevée entre les clusters et l'appartenance politique, avec quelques erreurs dans la zone centrale.}
+    \label{fig:cah_vs_partis}
+\end{figure}
+
+% =====================================================
+\section{Analyse Discriminante Linéaire}
+\label{sec:adl}
+% =====================================================
+
+\subsection{Objectif et positionnement}
+
+L'Analyse Discriminante Linéaire (ADL) est une méthode de classification supervisée qui vise à prédire l'appartenance à un groupe à partir de variables explicatives. Contrairement à la CAH, l'ADL utilise l'information sur les classes réelles lors de l'apprentissage.
+
+L'objectif est double :
+\begin{itemize}
+    \item construire une règle de décision permettant de prédire le parti d'un congressiste à partir de ses votes ;
+    \item évaluer la capacité prédictive des coordonnées factorielles issues de l'ACM.
+\end{itemize}
+
+L'ADL est réalisée \textbf{sur les composantes de l'ACM}. Les cinq premières dimensions ont été retenues comme variables explicatives, cumulant 90,25\% de l'inertie.
+
+\subsection{Protocole expérimental}
+
+\subsubsection{Partition des données}
+
+Le jeu de données a été divisé en deux ensembles :
+\begin{itemize}
+    \item \textbf{Ensemble d'entraînement} : 70\% des données (304 individus) ;
+    \item \textbf{Ensemble de test} : 30\% des données (131 individus).
+\end{itemize}
+
+La stratification a été appliquée pour conserver les proportions de chaque classe dans les deux ensembles.
+
+\subsubsection{Entraînement du modèle}
+
+L'ADL suppose que les distributions des classes sont gaussiennes avec des matrices de covariance égales. Sous ces hypothèses, la frontière de décision est linéaire dans l'espace des variables.
+
+Le modèle a été entraîné sur l'ensemble d'entraînement à l'aide de la classe \texttt{LinearDiscriminantAnalysis} de \texttt{scikit-learn}.
+
+\subsection{Résultats sur l'ensemble de test}
+
+\subsubsection{Matrice de confusion}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+& \textbf{Prédit Démocrate} & \textbf{Prédit Républicain} \\
+\midrule
+\textbf{Réel Démocrate} & 75 & 5 \\
+\textbf{Réel Républicain} & 5 & 46 \\
+\bottomrule
+\end{tabular}
+\caption{Matrice de confusion de l'ADL sur l'ensemble de test}
+\label{tab:confusion}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{fig10_matrice_confusion.pdf}
+    \caption{Matrice de confusion de l'ADL. Sur 131 individus testés, seulement 10 sont mal classés (5 démocrates et 5 républicains).}
+    \label{fig:matrice_confusion}
+\end{figure}
+
+\subsubsection{Métriques de performance}
+
+\begin{itemize}
+    \item \textbf{Accuracy} : $\displaystyle \frac{75 + 46}{131} = \frac{121}{131} \approx 0{,}9237 = \mathbf{92{,}37\%}$
+    
+    \item \textbf{Précision (Démocrate)} : $\displaystyle \frac{75}{75 + 5} = 0{,}9375 = 93{,}75\%$
+    
+    \item \textbf{Précision (Républicain)} : $\displaystyle \frac{46}{46 + 5} = 0{,}9020 = 90{,}20\%$
+    
+    \item \textbf{Rappel (Démocrate)} : $\displaystyle \frac{75}{75 + 5} = 0{,}9375 = 93{,}75\%$
+    
+    \item \textbf{Rappel (Républicain)} : $\displaystyle \frac{46}{46 + 5} = 0{,}9020 = 90{,}20\%$
+\end{itemize}
+
+\subsection{Validation croisée}
+
+Pour évaluer la robustesse du modèle, une validation croisée à 5 plis (\textit{5-fold cross-validation}) a été réalisée sur l'ensemble des données :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} & \textbf{Moyenne} \\
+\midrule
+95,40\% & 88,51\% & 95,40\% & 95,40\% & 85,06\% & $91{,}95\% \pm 8{,}72\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Résultats de la validation croisée 5-fold}
+\label{tab:cv}
+\end{table}
+
+L'accuracy moyenne de 91,95\% avec un écart-type de 8,72\% confirme la bonne capacité de généralisation du modèle. La variabilité entre les folds (de 85,06\% à 95,40\%) suggère une certaine sensibilité à la composition de l'échantillon d'entraînement, ce qui est attendu compte tenu de la zone de chevauchement observée dans l'ACM.
+
+\subsection{Interprétation}
+
+Les performances élevées de l'ADL (accuracy > 92\%) confirment plusieurs points :
+
+\begin{enumerate}
+    \item Les coordonnées factorielles de l'ACM capturent efficacement l'information discriminante contenue dans les votes ;
+    \item La frontière de décision linéaire est adaptée à la structure des données ;
+    \item La prédiction de l'appartenance politique à partir des votes est une tâche relativement facile, ce qui traduit la forte polarisation du Congrès en 1984.
+\end{enumerate}
+
+Les 10 erreurs de classification (5 démocrates prédits républicains et 5 républicains prédits démocrates) correspondent aux congressistes atypiques déjà identifiés dans les analyses précédentes.
+
+% =====================================================
+\section{Discussion et conclusion}
+\label{sec:conclusion}
+% =====================================================
+
+\subsection{Discussion critique du traitement de l'abstention}
+\label{sec:discussion_abstention}
+
+Comme annoncé en Section~\ref{sec:exploratoire}, nous revenons ici sur le choix \textbf{arbitraire} de traiter les valeurs manquantes comme une modalité « abstention » distincte, à la lumière des résultats obtenus.
+
+\subsubsection{Validation a posteriori du choix}
+
+Plusieurs éléments issus de l'analyse permettent de discuter la pertinence de ce choix :
+
+\paragraph{Positionnement des abstentions dans l'ACM.} Sur le plan factoriel (Figure~\ref{fig:acm_modalites}), les modalités « abstention » se positionnent généralement dans une zone distincte, souvent vers le haut du graphique (dimension 2 positive). Ce positionnement \textbf{non neutre} suggère que les abstentions portent effectivement une information structurante, ce qui valide partiellement notre approche.
+
+\paragraph{Contribution à la dimension 2.} L'analyse des contributions montre que les modalités d'abstention contribuent significativement à la construction de la deuxième dimension factorielle. Cela indique que cette modalité capture une variabilité réelle dans les données, au-delà du simple clivage partisan.
+
+\paragraph{Patterns d'abstention non aléatoires.} La variable \texttt{export-administration-act-south-africa}, qui présente le plus fort taux de valeurs manquantes (23,9\%). Cette corrélation suggère que l'abstention sur cette question transcende les clivages partisans, ce qui est cohérent avec le contexte historique (divisions internes aux deux partis sur la question de l'apartheid).
+
+\subsubsection{Limites et biais potentiels}
+
+Malgré ces éléments favorables, le choix présente des limites qu'il faut reconnaître :
+
+\paragraph{Hétérogénéité masquée.} En agrégeant toutes les raisons de non-vote, nous perdons une information potentiellement discriminante. Un congressiste absent pour maladie et un congressiste s'abstenant stratégiquement n'ont pas le même profil politique, mais sont traités de manière identique.
+
+\paragraph{Impact sur les résultats quantitatifs.} La pureté de la CAH (86,21\%) et l'accuracy de l'ADL (92,37\%) auraient pu être différentes avec un autre traitement. Il est possible que :
+\begin{itemize}
+    \item une imputation par la modalité majoritaire du parti aurait \textit{artificiellement gonflé} les performances (en renforçant les patterns existants) ;
+    \item une suppression des observations avec valeurs manquantes aurait \textit{réduit} la taille de l'échantillon sans nécessairement améliorer la qualité de l'analyse.
+\end{itemize}
+
+\subsubsection{Alternatives envisageables}
+
+À titre de discussion, d'autres approches auraient pu être explorées :
+
+\begin{enumerate}
+    \item \textbf{Analyse de sensibilité} : réaliser l'analyse avec différents traitements des valeurs manquantes et comparer les résultats pour évaluer la robustesse des conclusions.
+    
+    \item \textbf{Distinction par variable} : pour les variables à fort taux de valeurs manquantes (notamment \texttt{export-administration-act-south-africa}), un traitement spécifique (voire une exclusion) aurait pu être justifié.
+    
+    \item \textbf{Modélisation des données manquantes} : utiliser des méthodes d'imputation multiple (MICE, EM) pour estimer les votes probables, bien que cette approche introduise des hypothèses fortes sur le mécanisme de génération des données manquantes.
+    
+    \item \textbf{Codage alternatif} : distinguer plusieurs types d'abstention si des métadonnées avaient été disponibles (abstention déclarée vs. absence).
+\end{enumerate}
+
+\subsubsection{Conclusion sur ce choix}
+
+En définitive, le traitement adopté, bien qu'arbitraire, se révèle raisonnablement cohérent avec la structure des données. Les analyses montrent que les patterns d'abstention ne sont pas purement aléatoires et contribuent à la compréhension des comportements politiques. Toutefois, une analyse de robustesse avec des traitements alternatifs aurait pu renforcer la confiance dans les conclusions.
+
+\subsection{Synthèse des résultats}
+
+L'analyse complète du jeu de données Congressional Voting Records a permis de mettre en évidence plusieurs résultats :
+
+\begin{enumerate}
+    \item \textbf{Analyse bivariée} : La grande majorité des votes (14 sur 16) sont significativement associés à l'appartenance politique. Le gel des honoraires médicaux (\texttt{physician-fee-freeze}) constitue la variable la plus discriminante ($V = 0{,}914$). À l'inverse, l'analyse a révélé que les questions d'immigration et de projets d'irrigation transcendent totalement ce clivage partisan.
+    
+    \item \textbf{ACM} : La première dimension factorielle capture 47\% de l'inertie et oppose clairement les deux partis, portée par les variables les plus discriminantes. La deuxième dimension capture les comportements non partisans (abstentions, immigration, irrigation). Les deux premières dimensions cumulent près de 74\% de l'inertie totale.
+    
+    \item \textbf{CAH} : La classification non supervisée sur les coordonnées factorielles retrouve la partition politique avec une pureté de 86\%, confirmant la force du clivage fondamental.
+    
+    \item \textbf{ADL} : Le modèle discriminant, entraîné sur les composantes de l'ACM, atteint une excellente accuracy de 92\% en prédiction, confirmée par validation croisée.
+\end{enumerate}
+
+\subsection{Apports méthodologiques}
+
+Cette étude illustre la complémentarité des méthodes d'analyse de données :
+\begin{itemize}
+    \item l'ACM fournit une représentation synthétique des données et permet de réduire la dimensionnalité ;
+    \item la CAH explore la structure naturelle des données sans supervision ;
+    \item l'ADL exploite cette structure pour construire un modèle prédictif performant.
+\end{itemize}
+
+Le choix de réaliser la CAH et l'ADL sur les composantes de l'ACM (plutôt que sur les données brutes) s'est avéré pertinent, en concentrant l'analyse sur les dimensions les plus informatives.
+
+\subsection{Limites de l'étude}
+
+Plusieurs limites doivent être mentionnées :
+
+\begin{itemize}
+    \item \textbf{Traitement arbitraire des valeurs manquantes} : comme discuté en détail en Section~\ref{sec:discussion_abstention}, le regroupement de toutes les absences de vote en une modalité unique « abstention » constitue un choix méthodologique dont l'impact sur les résultats mériterait une analyse de sensibilité approfondie ;
+    
+    \item \textbf{Absence de validation externe} : les performances de l'ADL (92,37\%) sont évaluées sur un sous-échantillon du même jeu de données. Une validation sur des données d'autres sessions du Congrès permettrait de mieux évaluer la généralisabilité du modèle ;
+    
+    \item \textbf{Contexte historique spécifique} : les résultats sont spécifiques à l'année 1984 et ne préjugent pas de la structure des votes dans d'autres contextes politiques ou temporels ;
+    
+    \item \textbf{Binarité de l'analyse} : le système politique américain bipartite facilite l'analyse, mais masque potentiellement des nuances internes à chaque parti (ailes modérées vs. radicales) ;
+    
+    \item \textbf{Hypothèse de linéarité} : l'ADL suppose des frontières de décision linéaires ; des méthodes non linéaires (SVM, forêts aléatoires) pourraient potentiellement améliorer les performances, au prix d'une interprétabilité réduite.
+\end{itemize}
+
+\subsection{Perspectives}
+
+Des analyses complémentaires pourraient enrichir cette étude :
+\begin{itemize}
+    \item identification des congressistes atypiques et analyse de leurs profils ;
+    \item comparaison avec d'autres périodes pour étudier l'évolution de la polarisation ;
+    \item application de méthodes de clustering alternatives (k-moyennes, DBSCAN) pour évaluer la robustesse de la partition.
+\end{itemize}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+\noindent\textbf{Jeu de données} : \href{https://archive.ics.uci.edu/dataset/105/congressional+voting+records}{Congressional Voting Records, UCI Machine Learning Repository (ID: 105)}
+\end{document}
